@@ -8,4 +8,4 @@ Jagobd    | https://raw.githubusercontent.com/sm-monirulislam/jago_bd_auto_updat
 Fancode   | https://raw.githubusercontent.com/sm-monirulislam/Fancode_Auto_Update_Playlist/refs/heads/main/fancode_bd.m3u
 Sonyliv   | https://raw.githubusercontent.com/sm-monirulislam/SonyLiv_Event_Playlist/refs/heads/main/sonyLiv.m3u
 Tapmad    | https://raw.githubusercontent.com/sm-monirulislam/Tapmad_Auto_Update_Playlist/refs/heads/main/tapmad_sm.m3u
-A         | https://dash2.antik.sk/stream/hisi_bbc_earth/playlist_cbcs.mpd?drmScheme=clearkey&drmLicense=11223344556677889900112233445566:4b80724d0ef86bcb2c21f7999d67739d  
+
