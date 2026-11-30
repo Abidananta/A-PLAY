@@ -1,6 +1,15 @@
 package com.aplay.tv.ui
 
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SettingsInputAntenna
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.layout.heightIn
 import com.aplay.tv.TvPairing
 import androidx.compose.material.icons.filled.Tv
@@ -200,7 +209,7 @@ fun MoreScreen(model: AppViewModel, onPlay: (String, List<Stream>, Int) -> Unit)
             onDismiss = { dialog = Dialog.NONE },
             onPlay = {
                 dialog = Dialog.NONE
-                onPlay("Network stream", listOf(it), 0)
+                onPlay(it.name, listOf(it), 0)
             },
         )
         Dialog.PLAYLISTS -> PlaylistManagerDialog(model) { dialog = Dialog.NONE }
@@ -301,51 +310,186 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit) {
     )
 }
 
+private enum class Drm { NONE, CLEARKEY, WIDEVINE }
+
+@Composable
+private fun StreamField(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    leading: ImageVector? = null,
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        placeholder = { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        leadingIcon = if (leading != null) ({ Icon(leading, null, tint = Accent) }) else null,
+        singleLine = true,
+        shape = RoundedCornerShape(16.dp),
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = GlassFill,
+            unfocusedContainerColor = GlassFill,
+            focusedBorderColor = Accent,
+            unfocusedBorderColor = Color.Transparent,
+        ),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun DrmChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Text(
+        text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        color = if (selected) Accent else Color.White,
+        modifier = Modifier.clip(shape)
+            .background(if (selected) Accent.copy(alpha = 0.16f) else GlassFill)
+            .border(1.dp, if (selected) Accent else Color.Transparent, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+}
+
 @Composable
 private fun StreamDialog(onDismiss: () -> Unit, onPlay: (Stream) -> Unit) {
     var url by rememberSaveable { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf("") }
     var userAgent by rememberSaveable { mutableStateOf("") }
     var referer by rememberSaveable { mutableStateOf("") }
-    var origin by rememberSaveable { mutableStateOf("") }
     var cookie by rememberSaveable { mutableStateOf("") }
+    var drm by rememberSaveable { mutableStateOf(Drm.NONE) }
+    var clearKey by rememberSaveable { mutableStateOf("") }
     var license by rememberSaveable { mutableStateOf("") }
+    var advanced by rememberSaveable { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Network stream") },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Field("Stream link", url) { url = it }
-                Field("User-Agent (optional)", userAgent) { userAgent = it }
-                Field("Referer (optional)", referer) { referer = it }
-                Field("Origin (optional)", origin) { origin = it }
-                Field("Cookie (optional)", cookie) { cookie = it }
-                Field("Widevine license link (optional)", license) { license = it }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = url.contains("://"),
-                onClick = {
-                    onPlay(
-                        Stream(
-                            name = "Network stream",
-                            url = url.trim(),
-                            userAgent = userAgent.trim(),
-                            referer = referer.trim(),
-                            origin = origin.trim(),
-                            cookie = cookie.trim(),
-                            licenseUrl = license.trim(),
-                        )
+    val cleanKey = clearKey.trim().replace(" ", "")
+    val keyOk = drm != Drm.CLEARKEY || cleanKey.split(":").let { it.size == 2 && it.all { p -> p.isNotEmpty() } }
+    val canPlay = url.contains("://") && keyOk
+    val panel = RoundedCornerShape(28.dp)
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().clip(panel)
+                .background(Color(0xFF111827))
+                .border(1.dp, Brush.linearGradient(listOf(Accent, Color(0xFF7C3AED))), panel)
+                .padding(18.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(GlassFill)
+                        .border(1.dp, Accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.SettingsInputAntenna, null, tint = Accent) }
+                Column(Modifier.weight(1f)) {
+                    Text("Network Stream", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                    Text(
+                        "Play custom HLS, DASH or MP4 links", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                },
-            ) { Text("Play") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+                }
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(GlassFill).clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Close, "Close", tint = Color.White, modifier = Modifier.size(20.dp)) }
+            }
+
+            StreamField("Stream URL", url, leading = Icons.Filled.Language) { url = it }
+
+            val bar = RoundedCornerShape(16.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(bar)
+                    .background(if (advanced) Accent.copy(alpha = 0.10f) else GlassFill)
+                    .border(1.dp, if (advanced) Accent else Color.Transparent, bar)
+                    .clickable { advanced = !advanced }
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier.size(24.dp).clip(RoundedCornerShape(6.dp))
+                        .background(if (advanced) Accent else Color.Transparent)
+                        .border(1.dp, Accent, RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { if (advanced) Icon(Icons.Filled.Check, null, tint = Color.Black, modifier = Modifier.size(16.dp)) }
+                Text("Advanced Headers & DRM", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Icon(
+                    if (advanced) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    null, tint = Accent,
+                )
+            }
+
+            if (advanced) {
+                StreamField("Stream Title (Optional)", title) { title = it }
+                StreamField("User-Agent (Optional)", userAgent) { userAgent = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StreamField("Referer", referer, Modifier.weight(1f)) { referer = it }
+                    StreamField("Cookie", cookie, Modifier.weight(1f)) { cookie = it }
+                }
+                Text(
+                    "DRM Scheme", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DrmChip("None", drm == Drm.NONE) { drm = Drm.NONE }
+                    DrmChip("Clearkey", drm == Drm.CLEARKEY) { drm = Drm.CLEARKEY }
+                    DrmChip("Widevine", drm == Drm.WIDEVINE) { drm = Drm.WIDEVINE }
+                }
+                when (drm) {
+                    Drm.CLEARKEY -> StreamField("ClearKey (KID:KEY)", clearKey) { clearKey = it }
+                    Drm.WIDEVINE -> StreamField("Widevine license link", license) { license = it }
+                    Drm.NONE -> Unit
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+                val buttonShape = RoundedCornerShape(16.dp)
+                Row(
+                    Modifier.weight(1f).clip(buttonShape).background(GlassFill)
+                        .clickable(onClick = onDismiss).padding(vertical = 16.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Close, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Cancel", fontWeight = FontWeight.Bold)
+                }
+                Row(
+                    Modifier.weight(1.3f).clip(buttonShape)
+                        .background(Brush.horizontalGradient(listOf(Accent, Accent.copy(alpha = 0.7f))))
+                        .alpha(if (canPlay) 1f else 0.4f)
+                        .clickable(enabled = canPlay) {
+                            val licence = when (drm) {
+                                Drm.CLEARKEY -> "clearkey:$cleanKey"
+                                Drm.WIDEVINE -> license.trim()
+                                Drm.NONE -> ""
+                            }
+                            onPlay(
+                                Stream(
+                                    name = title.trim().ifEmpty { "Network stream" },
+                                    url = url.trim(),
+                                    userAgent = userAgent.trim(),
+                                    referer = referer.trim(),
+                                    cookie = cookie.trim(),
+                                    licenseUrl = licence,
+                                )
+                            )
+                        }
+                        .padding(vertical = 16.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Play Now", fontWeight = FontWeight.ExtraBold, color = Color.Black)
+                }
+            }
+        }
+    }
 }
 
 @Composable
